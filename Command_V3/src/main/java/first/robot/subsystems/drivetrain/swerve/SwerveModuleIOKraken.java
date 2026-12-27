@@ -1,9 +1,10 @@
-package frc.robot.subsystems.drivetrain.swerve;
+package first.robot.subsystems.drivetrain.swerve;
 
 import java.util.Queue;
 
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.util.UnitConversions;
+import org.wpilib.units.Units;
 import org.wpilib.units.measure.Angle;
 
 import com.ctre.phoenix6.BaseStatusSignal;
@@ -35,17 +36,10 @@ public class SwerveModuleIOKraken implements SwerveModuleIO {
     final VelocityVoltage velocityRequest = new VelocityVoltage(0).withSlot(1).withEnableFOC(true)
         .withUpdateFreqHz(50.0);
 
-    private final StatusSignal<Angle> drivePosition;
-    private final StatusSignal<Angle> turnPosition;
 
     private CANcoder absoluteEncoder;
     private Kraken angleMotor;
     private Kraken driveMotor;
-
-    // Timestamp inputs from Phoenix thread
-    private final Queue<Double> timestampQueue;
-    private final Queue<Double> drivePositionQueue;
-    private final Queue<Double> turnPositionQueue;
 
 
     public SwerveModuleIOKraken(int driveMotorID, int angleMotorID, double angleOffsetRotations, int cancoderID, String name, boolean isInverted) {
@@ -63,11 +57,11 @@ public class SwerveModuleIOKraken implements SwerveModuleIO {
      */
     public SwerveModuleIOKraken(int driveMotorID, int angleMotorID, double angleOffsetRotations, int cancoderID, boolean isDriveMotorOnTop, boolean isAngleMotorOnTop, String name){
         /* Angle Encoder Config */
-        absoluteEncoder = new CANcoder(cancoderID, UniversalConstants.canivoreName);
+        absoluteEncoder = new CANcoder(cancoderID, UniversalConstants.canbus);
         configCANCoder(angleOffsetRotations);
 
         /* Angle Motor Config */
-        angleMotor = new Kraken(name+"Steer", angleMotorID, UniversalConstants.canivoreName);
+        angleMotor = new Kraken(name+"Steer", angleMotorID, UniversalConstants.canbus);
         if(isAngleMotorOnTop) {
             configAngleMotor(InvertedValue.Clockwise_Positive,cancoderID);
         } else {
@@ -75,7 +69,7 @@ public class SwerveModuleIOKraken implements SwerveModuleIO {
         }
 
         /* Drive Motor Config */
-        driveMotor = new Kraken(name+"Drive", driveMotorID, UniversalConstants.canivoreName);
+        driveMotor = new Kraken(name+"Drive", driveMotorID, UniversalConstants.canbus);
         if(isDriveMotorOnTop) {
             configDriveMotor(InvertedValue.CounterClockwise_Positive);
         } else {
@@ -85,13 +79,9 @@ public class SwerveModuleIOKraken implements SwerveModuleIO {
         orchestra.addInstrument(driveMotor);
         orchestra.addInstrument(angleMotor);
 
-        drivePosition = driveMotor.getPosition();
-        turnPosition = angleMotor.getPosition();
-
-
             // Configure periodic frames
         BaseStatusSignal.setUpdateFrequencyForAll(
-            250, drivePosition, turnPosition);
+            250);
     }
 
     private void configCANCoder(double angleOffsetRotations) {
@@ -153,21 +143,6 @@ public class SwerveModuleIOKraken implements SwerveModuleIO {
 
         inputs.driveAppliedVoltage = driveMotor.getMotorVoltage().getValueAsDouble();
         inputs.driveCurrent = driveMotor.getStatorCurrent().getValueAsDouble();
-
-        // Update odometry inputs
-        inputs.odometryTimestamps =
-            timestampQueue.stream().mapToDouble((Double value) -> value).toArray();
-        inputs.odometryDrivePositionsRad =
-            drivePositionQueue.stream()
-                .mapToDouble((Double value) -> UnitConversions.rotationsToRadians(value))
-                .toArray();
-        inputs.odometryTurnPositions =
-            turnPositionQueue.stream()
-                .map((Double value) -> Rotation2d.fromRotations(value))
-                .toArray(Rotation2d[]::new);
-        timestampQueue.clear();
-        drivePositionQueue.clear();
-        turnPositionQueue.clear();
     }
 
     @Override
@@ -180,7 +155,7 @@ public class SwerveModuleIOKraken implements SwerveModuleIO {
     @Override
     public void setTurnAngle(double angleDegrees) {
         desiredAngleDeg = angleDegrees;
-        angleMotor.setControl(positionRequest.withPosition(Units.degreesToRotations(angleDegrees)));
+        angleMotor.setControl(positionRequest.withPosition(UnitConversions.degreesToRotations(angleDegrees)));
     }
     
     

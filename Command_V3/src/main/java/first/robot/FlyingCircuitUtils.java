@@ -1,23 +1,22 @@
-package frc.robot;
+package first.robot;
 
 import java.util.Optional;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
 
 public class FlyingCircuitUtils {
 
     public static <T> T getAllianceDependentValue(T valueOnRed, T valueOnBlue, T valueWhenNoComms) {
-        Optional<Alliance> alliance = DriverStation.getAlliance();
+        Optional<Alliance> alliance = MatchState.getAlliance();
 
         if (alliance.isPresent()) {
-            if (alliance.get() == Alliance.Red) {
+            if (alliance.get() == Alliance.RED) {
                 return valueOnRed;
             }
-            if (alliance.get() == Alliance.Blue) {
+            if (alliance.get() == Alliance.BLUE) {
                 return valueOnBlue;
             }
         }
@@ -26,33 +25,33 @@ public class FlyingCircuitUtils {
         return valueWhenNoComms;
     }
 
-    public static double getNumberFromDashboard(String name, double defaultValue) {
-        // get the value from the dashboard, then echo it back to confirm
-        // the value is being read correctly.
-        double value = SmartDashboard.getNumber(name, defaultValue);
-        SmartDashboard.putNumber(name, value);
+    // public static double getNumberFromDashboard(String name, double defaultValue) {
+    //     // get the value from the dashboard, then echo it back to confirm
+    //     // the value is being read correctly.
+    //     double value = SmartDashboard.getNumber(name, defaultValue);
+    //     SmartDashboard.putNumber(name, value);
 
-        return value;
-    }
+    //     return value;
+    // }
 
-    public static boolean getBooleanFromDashboard(String name, boolean defaultValue) {
-        // get the value from the dashboard, then echo it back to confirm
-        // the value is being read correctly.
-        boolean value = SmartDashboard.getBoolean(name, defaultValue);
-        SmartDashboard.putBoolean(name, value);
+    // public static boolean getBooleanFromDashboard(String name, boolean defaultValue) {
+    //     // get the value from the dashboard, then echo it back to confirm
+    //     // the value is being read correctly.
+    //     boolean value = SmartDashboard.getBoolean(name, defaultValue);
+    //     SmartDashboard.putBoolean(name, value);
 
-        return value;
-    }
+    //     return value;
+    // }
 
-    public static void putNumberOnDashboard(String name, double numberToPutOnDashboard) {
-        // This function honestly isn't really necessary. It's mostly here to have the
-        // "symmetry" of using "FlyingCircuitUtils" to for reading/writing numbers from/to the dashboard,
-        // instead of using "FlyingCircuitUtils" for reading, while using "SmartDashboard" for writing.
-        // 
-        // In practice, the dashboard is only really used for brief periods of time as we test and tune things,
-        // and Logger.recordOutput() is the more appropriate tool for "printing" debug info.
-        SmartDashboard.putNumber(name, numberToPutOnDashboard);
-    }
+    // public static void putNumberOnDashboard(String name, double numberToPutOnDashboard) {
+    //     // This function honestly isn't really necessary. It's mostly here to have the
+    //     // "symmetry" of using "FlyingCircuitUtils" to for reading/writing numbers from/to the dashboard,
+    //     // instead of using "FlyingCircuitUtils" for reading, while using "SmartDashboard" for writing.
+    //     // 
+    //     // In practice, the dashboard is only really used for brief periods of time as we test and tune things,
+    //     // and Logger.recordOutput() is the more appropriate tool for "printing" debug info.
+    //     SmartDashboard.putNumber(name, numberToPutOnDashboard);
+    // }
 
     /** Intended for wrapping angles to a restricted range, while preserving the "direction" the angle points in.
      *  Can also be used for other purposes, like wrapping the position of an LED pattern back to the begining of

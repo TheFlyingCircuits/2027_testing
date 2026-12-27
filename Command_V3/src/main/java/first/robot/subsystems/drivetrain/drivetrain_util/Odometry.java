@@ -1,4 +1,4 @@
-package frc.robot.subsystems.drivetrain.drivetrain_util;
+package first.robot.subsystems.drivetrain.drivetrain_util;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -6,26 +6,21 @@ import java.util.List;
 import java.util.Optional;
 
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.math.util.Units;
 import first.robot.Constants.DrivetrainConstants;
 import first.robot.FlyingCircuitUtils;
-import first.robot.PlayingField.FieldElement;
 import first.robot.subsystems.drivetrain.Drivetrain;
 import first.robot.subsystems.drivetrain.gyro.GyroIO;
 import first.robot.subsystems.drivetrain.gyro.GyroIOInputsAutoLogged;
-import first.robot.subsystems.vision.Limelights;
-import first.robot.subsystems.vision.SingleTagPoseObservation;
 
 public class Odometry {
 
@@ -33,17 +28,15 @@ public class Odometry {
 
     public GyroIO gyroIO;
     public GyroIOInputsAutoLogged gyroInputs;
-    Rotation2d rawGyroRotation = Rotation2d.kZero;
-    Limelights limelights;
+    Rotation2d rawGyroRotation = Rotation2d.ZERO;
+    // Limelights limelights;
 
     private boolean fullyTrustVisionNextPoseUpdate = false;
     private boolean allowTeleportsNextPoseUpdate = false;
     private boolean hasAcceptablePoseObservationsThisLoop = false;
     private boolean hasSeenGoodTag = false;
     private boolean setFacingForwardThisLoop = false;
-    private Optional<FieldElement> focus = Optional.empty();
 
-    
     public SwerveDrivePoseEstimator fusedPoseEstimator;
 
     public Odometry(Drivetrain drivetrain, GyroIO gyroIO) {
@@ -55,10 +48,10 @@ public class Odometry {
 
         gyroIO.setRobotYaw(0);
 
-        ArrayList<String> camNames = new ArrayList<String>();
-        camNames.add(0,"limelight-front");
-        limelights = new Limelights(camNames);
-        limelights.setIMUModeNow(1);
+        // ArrayList<String> camNames = new ArrayList<String>();
+        // camNames.add(0,"limelight-front");
+        // limelights = new Limelights(camNames);
+        // limelights.setIMUModeNow(1);
 
         // corresponds to x, y, and rotation standard deviations (meters and radians)
         // TODO: could use this experiment as a way to measure these, or we could just
@@ -132,7 +125,7 @@ public class Odometry {
      */
     private void setRobotFacingForwardLocal() {
         Rotation2d forwardOnRed = Rotation2d.k180deg;
-        Rotation2d forwardOnBlue = Rotation2d.kZero;
+        Rotation2d forwardOnBlue = Rotation2d.ZERO;
         Rotation2d forwardNow = getPoseMeters().getRotation();
         gyroIO.setRobotYaw(FlyingCircuitUtils.getAllianceDependentValue(forwardOnRed, forwardOnBlue, forwardNow).getDegrees());
         this.setOrientation(FlyingCircuitUtils.getAllianceDependentValue(forwardOnRed, forwardOnBlue, forwardNow));
@@ -143,14 +136,6 @@ public class Odometry {
       gyroIO.setRobotYaw(0.0);
     }
 
-    /** Makes the pose estimator only use tags that are on the given field element. */
-    public void setFocus(FieldElement focus) {
-        this.focus = Optional.of(focus);
-    }
-    /** Allows the pose estimator to use all apriltags on the field, instead of only those attached to a specific field element. */
-    public void resetFocus() {
-        this.focus = Optional.empty();
-    }
     public void fullyTrustVisionNextPoseUpdate() {
         this.fullyTrustVisionNextPoseUpdate = true;
     }
@@ -170,133 +155,133 @@ public class Odometry {
 
         // used for if we should set robot facing forward this loop
         if(setFacingForwardThisLoop) {
-            rawGyroRotation = FlyingCircuitUtils.getAllianceDependentValue(Rotation2d.k180deg, Rotation2d.kZero, Rotation2d.kZero);
+            rawGyroRotation = FlyingCircuitUtils.getAllianceDependentValue(Rotation2d.k180deg, Rotation2d.ZERO, Rotation2d.ZERO);
         }
 
         // update with wheel deltas
         // fusedPoseEstimator.update(gyroInputs.robotYawRotation2d, drivetrain.getModulePositions());
         // Update wheel odometry
-        double[] sampleTimestamps = drivetrain.swerveModules[0].getOdometryTimestamps(); // All signals are sampled together
-        int sampleCount = sampleTimestamps.length;
-        Logger.recordOutput("drivetrain/sampleCount", sampleCount);
+        // double[] sampleTimestamps = drivetrain.swerveModules[0].getOdometryTimestamps(); // All signals are sampled together
+        // int sampleCount = sampleTimestamps.length;
+        // Logger.recordOutput("drivetrain/sampleCount", sampleCount);
 
-        for (int i = 0; i < sampleCount; i++) {
-            // Read wheel positions and deltas from each module
-            SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
+        // for (int i = 0; i < sampleCount; i++) {
+        //     // Read wheel positions and deltas from each module
+        //     SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
 
-            for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
-                modulePositions[moduleIndex] = drivetrain.swerveModules[moduleIndex].getOdometryPositions()[i];
-            }
+        //     for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
+        //         modulePositions[moduleIndex] = drivetrain.swerveModules[moduleIndex].getOdometryPositions()[i];
+        //     }
 
             
-            if(!setFacingForwardThisLoop) rawGyroRotation = gyroInputs.odometryYawPositions[i];
+        //     if(!setFacingForwardThisLoop) rawGyroRotation = gyroInputs.odometryYawPositions[i];
 
-            // Apply update
-            fusedPoseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, modulePositions);
-        }
+        //     // Apply update
+        //     fusedPoseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, modulePositions);
+        // }
 
         if(setFacingForwardThisLoop) setRobotFacingForwardLocal();
 
         setFacingForwardThisLoop = false;
 
         // get all pose observations from each camera
-        List<SingleTagPoseObservation> allFreshPoseObservations = new ArrayList<>();
+        // List<SingleTagPoseObservation> allFreshPoseObservations = new ArrayList<>();
 
-        allFreshPoseObservations.addAll(limelights.getFreshPoseObservations(hasSeenGoodTag, drivetrain));
+        // allFreshPoseObservations.addAll(limelights.getFreshPoseObservations(hasSeenGoodTag, drivetrain));
 
         // process pose obvervations in chronological order
-        allFreshPoseObservations.sort(new Comparator<SingleTagPoseObservation>() {
-            public int compare(SingleTagPoseObservation a, SingleTagPoseObservation b) {
-                return Double.compare(a.timestampSeconds(), b.timestampSeconds());
-            } 
-        });
+        // allFreshPoseObservations.sort(new Comparator<SingleTagPoseObservation>() {
+        //     public int compare(SingleTagPoseObservation a, SingleTagPoseObservation b) {
+        //         return Double.compare(a.timestampSeconds(), b.timestampSeconds());
+        //     } 
+        // });
 
-        // Filter tags
-        List<Pose3d> acceptedTags = new ArrayList<>();
-        List<Pose3d> rejectedTags = new ArrayList<>();
-        for (SingleTagPoseObservation poseObservation : allFreshPoseObservations) {
+        // // Filter tags
+        // List<Pose3d> acceptedTags = new ArrayList<>();
+        // List<Pose3d> rejectedTags = new ArrayList<>();
+        // for (SingleTagPoseObservation poseObservation : allFreshPoseObservations) {
 
-            Translation2d observedLocation = poseObservation.robotPose().getTranslation().toTranslation2d();
-            Translation2d locationNow = getPoseMeters().getTranslation();
+        //     Translation2d observedLocation = poseObservation.robotPose().getTranslation().toTranslation2d();
+        //     Translation2d locationNow = getPoseMeters().getTranslation();
 
-            double tagToCamMeters = poseObservation.tagToCamMeters();
-            double poseAmbiguity = poseObservation.ambiguity();
+        //     double tagToCamMeters = poseObservation.tagToCamMeters();
+        //     double poseAmbiguity = poseObservation.ambiguity();
 
-            // reject tags that are too far away
-            if (tagToCamMeters > 6.0) {
-                rejectedTags.add(poseObservation.getTagPose());
-                Logger.recordOutput("Odometry/distance meters", poseObservation.tagToCamMeters());
-                continue;
-            }
+        //     // reject tags that are too far away
+        //     if (tagToCamMeters > 6.0) {
+        //         rejectedTags.add(poseObservation.getTagPose());
+        //         Logger.recordOutput("Odometry/distance meters", poseObservation.tagToCamMeters());
+        //         continue;
+        //     }
 
-            // reject pose observations that claim the robot
-            // is in the air or beneath the floor
-            if (Math.abs(poseObservation.robotPose().getZ()) > Units.inchesToMeters(7)) {
-                rejectedTags.add(poseObservation.getTagPose());
-                Logger.recordOutput("Odometry/height", Math.abs(poseObservation.robotPose().getZ()));
-                continue;
-            }
+        //     // reject pose observations that claim the robot
+        //     // is in the air or beneath the floor
+        //     if (Math.abs(poseObservation.robotPose().getZ()) > Units.inchesToMeters(7)) {
+        //         rejectedTags.add(poseObservation.getTagPose());
+        //         Logger.recordOutput("Odometry/height", Math.abs(poseObservation.robotPose().getZ()));
+        //         continue;
+        //     }
 
-            // Logger.recordOutput("Odometry/Pose ambiguity", poseObservation.ambiguity());
+        //     // Logger.recordOutput("Odometry/Pose ambiguity", poseObservation.ambiguity());
 
-            // reject tags that are too ambiguous
-            if (poseAmbiguity > 0.5) {
-                Logger.recordOutput("Odometry/Pose ambiguity", poseObservation.ambiguity());
-                rejectedTags.add(poseObservation.getTagPose());
-                continue;
-            }
+        //     // reject tags that are too ambiguous
+        //     if (poseAmbiguity > 0.5) {
+        //         Logger.recordOutput("Odometry/Pose ambiguity", poseObservation.ambiguity());
+        //         rejectedTags.add(poseObservation.getTagPose());
+        //         continue;
+        //     }
 
-             Matrix<N3, N1> stdDevs;
+        //      Matrix<N3, N1> stdDevs;
 
-            // if we have seen a good enough tag then start using mt2
-            if(!(hasSeenGoodTag) && (tagToCamMeters < 4.0) && (poseAmbiguity < 0.1)) {
-                hasSeenGoodTag = true;
-                Logger.recordOutput("Odometry/hasSeenGoodTag", hasSeenGoodTag);
-                limelights.setIMUModeNextLoop(3);
-                this.fullyTrustVisionNextPoseUpdate = false;
-                this.allowTeleportsNextPoseUpdate = false;
-                stdDevs = VecBuilder.fill(0, 0, 0);
-            } else {
-                // Don't allow the robot to teleport. Disallowing teleports can cause problems when we get bumped
-                // and experience lots of wheel slip, which is why we have the "allowTeleportsNextPoseUpdate" flag
-                // (used at driver's discretion (typically via y-button)). Also useful for seeding the robot pose
-                // at the beginning of a match.
-                double teleportToleranceMeters = 2.0;
-                if ((observedLocation.getDistance(locationNow) > teleportToleranceMeters) && (!this.allowTeleportsNextPoseUpdate)) {
-                    rejectedTags.add(poseObservation.getTagPose());
-                    continue;
-                }
+        //     // if we have seen a good enough tag then start using mt2
+        //     if(!(hasSeenGoodTag) && (tagToCamMeters < 4.0) && (poseAmbiguity < 0.1)) {
+        //         hasSeenGoodTag = true;
+        //         Logger.recordOutput("Odometry/hasSeenGoodTag", hasSeenGoodTag);
+        //         limelights.setIMUModeNextLoop(3);
+        //         this.fullyTrustVisionNextPoseUpdate = false;
+        //         this.allowTeleportsNextPoseUpdate = false;
+        //         stdDevs = VecBuilder.fill(0, 0, 0);
+        //     } else {
+        //         // Don't allow the robot to teleport. Disallowing teleports can cause problems when we get bumped
+        //         // and experience lots of wheel slip, which is why we have the "allowTeleportsNextPoseUpdate" flag
+        //         // (used at driver's discretion (typically via y-button)). Also useful for seeding the robot pose
+        //         // at the beginning of a match.
+        //         double teleportToleranceMeters = 2.0;
+        //         if ((observedLocation.getDistance(locationNow) > teleportToleranceMeters) && (!this.allowTeleportsNextPoseUpdate)) {
+        //             rejectedTags.add(poseObservation.getTagPose());
+        //             continue;
+        //         }
 
-                // Don't use tags that are irrelevant to our current goal (e.g. only use hub tags when shooting).
-                // if ((focus.isPresent() && !focus.get().hasTagID(poseObservation.tagUsed()))) {
-                //     rejectedTags.add(poseObservation.getTagPose());
-                //     continue;
-                // }
+        //         // Don't use tags that are irrelevant to our current goal (e.g. only use hub tags when shooting).
+        //         // if ((focus.isPresent() && !focus.get().hasTagID(poseObservation.tagUsed()))) {
+        //         //     rejectedTags.add(poseObservation.getTagPose());
+        //         //     continue;
+        //         // }
 
-                // This measurment passes all our checks, so we add it to the fusedPoseEstimator
-                acceptedTags.add(poseObservation.getTagPose());
-                stdDevs = this.fullyTrustVisionNextPoseUpdate ? VecBuilder.fill(0, 0, 0) : poseObservation.getStandardDeviations((focus.isPresent() && focus.get() == FieldElement.HUB));
-            }
+        //         // This measurment passes all our checks, so we add it to the fusedPoseEstimator
+        //         acceptedTags.add(poseObservation.getTagPose());
+        //         stdDevs = this.fullyTrustVisionNextPoseUpdate ? VecBuilder.fill(0, 0, 0) : poseObservation.getStandardDeviations((focus.isPresent() && focus.get() == FieldElement.HUB));
+        //     }
 
-            acceptedTags.add(poseObservation.getTagPose());
+        //     acceptedTags.add(poseObservation.getTagPose());
 
 
-            fusedPoseEstimator.addVisionMeasurement(
-                poseObservation.robotPose().toPose2d(), 
-                poseObservation.timestampSeconds(), 
-                stdDevs
-            );
-        }
+        //     fusedPoseEstimator.addVisionMeasurement(
+        //         poseObservation.robotPose().toPose2d(), 
+        //         poseObservation.timestampSeconds(), 
+        //         stdDevs
+        //     );
+        // }
 
         // reset flags for next time
         this.fullyTrustVisionNextPoseUpdate = false;
         this.allowTeleportsNextPoseUpdate = false;
-        this.hasAcceptablePoseObservationsThisLoop = acceptedTags.size() > 0;
+        // this.hasAcceptablePoseObservationsThisLoop = acceptedTags.size() > 0;
 
         // log the accepted and rejected tags
-        Logger.recordOutput("drivetrain/acceptedTags", acceptedTags.toArray(new Pose3d[0]));
-        Logger.recordOutput("drivetrain/rejectedTags", rejectedTags.toArray(new Pose3d[0]));
+        // Logger.recordOutput("drivetrain/acceptedTags", acceptedTags.toArray(new Pose3d[0]));
+        // Logger.recordOutput("drivetrain/rejectedTags", rejectedTags.toArray(new Pose3d[0]));
         
-        allFreshPoseObservations = null;
+        // allFreshPoseObservations = null;
     }
 }

@@ -9,6 +9,8 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.util.UnitConversions;
 
+import com.ctre.phoenix6.CANBus;
+
 
 /**
  * The Constants class provides a convenient place for teams to hold robot-wide numerical or boolean
@@ -28,6 +30,7 @@ public final class Constants {
         public final static double defaultPeriodSeconds = 0.02;
 
         public final static String canivoreName = "CANivore";
+        public final static CANBus canbus = new CANBus(canivoreName);
 
         public enum Direction {
             left,

@@ -7,12 +7,15 @@ import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.trajectory.Trajectory;
 import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Timer;
 
+import first.robot.Constants.DrivetrainConstants;
 import first.robot.subsystems.drivetrain.drivetrain_util.Odometry;
 import first.robot.subsystems.drivetrain.gyro.GyroIO;
 import first.robot.subsystems.drivetrain.swerve.SwerveModule;
@@ -83,8 +86,8 @@ public class Drivetrain implements Mechanism {
         Logger.recordOutput("drivetrain/swerveModulePositions", getModulePositions());
     }
 
-    public void setModuleStates(SwerveModuleState[] desiredStates) {
-        SwerveDriveKinematics.desaturateWheelSpeeds(desiredStates, DrivetrainConstants.maxDesiredTeleopVelocityMetersPerSecond);
+    public void setModuleStates(SwerveModuleVelocity[] desiredStates) {
+        desiredStates = SwerveDriveKinematics.desaturateWheelVelocities(desiredStates, DrivetrainConstants.maxDesiredTeleopVelocityMetersPerSecond);
         for (SwerveModule mod : swerveModules) {
             mod.setDesiredState(desiredStates[mod.moduleIndex]);
         }
@@ -100,8 +103,8 @@ public class Drivetrain implements Mechanism {
         return swervePositions;
     }
 
-    public SwerveModuleState[] getModuleStates() {
-        SwerveModuleState[] swerveStates = new SwerveModuleState[4];
+    public SwerveModuleVelocity[] getModuleStates() {
+        SwerveModuleVelocity[] swerveStates = new SwerveModuleVelocity[4];
 
         for (SwerveModule mod : swerveModules) {
             swerveStates[mod.moduleIndex] = mod.getState();
@@ -120,9 +123,9 @@ public class Drivetrain implements Mechanism {
      * @param desiredChassisSpeeds - Robot relative ChassisSpeeds object in meters per second and radians per second.
      * @param closedLoop - Whether or not to used closed loop PID control to control the speed of the drive wheels.
     */
-    public void robotOrientedDrive(ChassisSpeeds desiredChassisSpeeds) {
+    public void robotOrientedDrive(ChassisVelocities desiredChassisSpeeds) {
 
-        SwerveModuleState[] swerveModuleStates = DrivetrainConstants.swerveKinematics.toSwerveModuleStates(desiredChassisSpeeds);
+        SwerveModuleVelocity[] swerveModuleStates = DrivetrainConstants.swerveKinematics.toSwerveModuleVelocities(desiredChassisSpeeds);
 
         setModuleStates(swerveModuleStates);
     }
@@ -134,25 +137,25 @@ public class Drivetrain implements Mechanism {
      * @param desiredChassisSpeeds - Field relative chassis speeds, in m/s and rad/s. 
      * @param closedLoop - Whether or not to drive the drive wheels with using feedback control.
      */
-    public void fieldOrientedDrive(ChassisSpeeds desiredChassisSpeeds) {
+    public void fieldOrientedDrive(ChassisVelocities desiredChassisSpeeds) {
         Rotation2d currentOrientation = odometry.getPoseMeters().getRotation();
 
-        ChassisSpeeds robotOrientedSpeeds = ChassisSpeeds.fromFieldRelativeSpeeds(desiredChassisSpeeds, currentOrientation);
+        ChassisVelocities robotOrientedSpeeds = desiredChassisSpeeds.toRobotRelative(currentOrientation);
         this.robotOrientedDrive(robotOrientedSpeeds);
     }
 
-    public ChassisSpeeds getFieldOrientedVelocity() {
-        ChassisSpeeds robotOrientedSpeeds = DrivetrainConstants.swerveKinematics.toChassisSpeeds(getModuleStates());
-        return ChassisSpeeds.fromRobotRelativeSpeeds(robotOrientedSpeeds, odometry.getPoseMeters().getRotation());
+    public ChassisVelocities getFieldOrientedVelocity() {
+        ChassisVelocities robotOrientedSpeeds = DrivetrainConstants.swerveKinematics.toChassisVelocities(getModuleStates());
+        return robotOrientedSpeeds.toRobotRelative(odometry.getPoseMeters().getRotation());
     }
 
-    public ChassisSpeeds getRobotRelativeVelocityMPS() {
-        return DrivetrainConstants.swerveKinematics.toChassisSpeeds(getModuleStates());
+    public ChassisVelocities getRobotRelativeVelocityMPS() {
+        return DrivetrainConstants.swerveKinematics.toChassisVelocities(getModuleStates());
     }
 
     public double getSpeedMetersPerSecond() {
-        ChassisSpeeds v = getFieldOrientedVelocity();
-        double s = Math.hypot(v.vxMetersPerSecond, v.vyMetersPerSecond);
+        ChassisVelocities v = getFieldOrientedVelocity();
+        double s = Math.hypot(v.vx, v.vy);
         return s;
     }
 
@@ -162,9 +165,9 @@ public class Drivetrain implements Mechanism {
      * This function makes the swerve go in the X pattern and is used when we don't want the robot to be pushed around
      */
     public void swerveXPattern() {
-        SwerveModuleState state = new SwerveModuleState(0.0, Rotation2d.fromDegrees(135));
-        SwerveModuleState state2 = new SwerveModuleState(0.0, Rotation2d.fromDegrees(45));
-        SwerveModuleState[] states = {state2,state,state,state2};
+        SwerveModuleVelocity state = new SwerveModuleVelocity(0.0, Rotation2d.fromDegrees(135));
+        SwerveModuleVelocity state2 = new SwerveModuleVelocity(0.0, Rotation2d.fromDegrees(45));
+        SwerveModuleVelocity[] states = {state2,state,state,state2};
         setModuleStates(states);
     }
 
@@ -200,7 +203,7 @@ public class Drivetrain implements Mechanism {
         }
         
         fieldOrientedDriveWhileAiming(
-            new ChassisSpeeds(
+            new ChassisVelocities(
                 xMetersPerSecond,
                 yMetersPerSecond,
                 0
@@ -209,7 +212,7 @@ public class Drivetrain implements Mechanism {
         );
     }
 
-    public void fieldOrientedDriveWhileAiming(ChassisSpeeds desiredTranslationalSpeeds, Rotation2d desiredAngle) {
+    public void fieldOrientedDriveWhileAiming(ChassisVelocities desiredTranslationalSpeeds, Rotation2d desiredAngle) {
         // Use PID controller to generate a desired angular velocity based on the desired angle
         Rotation2d measuredAngle = odometry.getPoseMeters().getRotation();
         double errorRad = measuredAngle.minus(desiredAngle).getRadians();
@@ -218,9 +221,9 @@ public class Drivetrain implements Mechanism {
             desiredRadPerSec = 0;
         }
 
-        ChassisSpeeds desiredSpeeds = new ChassisSpeeds(
-            desiredTranslationalSpeeds.vxMetersPerSecond,
-            desiredTranslationalSpeeds.vyMetersPerSecond,
+        ChassisVelocities desiredSpeeds = new ChassisVelocities(
+            desiredTranslationalSpeeds.vx,
+            desiredTranslationalSpeeds.vy,
             desiredRadPerSec
         );
 
@@ -253,104 +256,104 @@ public class Drivetrain implements Mechanism {
         double errorRad = robotPose.getRotation().minus(Rotation2d.fromRadians(desiredAngleToTargetRad)).getRadians();
 
         // sets xy velcocity to 0 and uses the heading PID controller to calculate output voltage from our error
-        fieldOrientedDrive(new ChassisSpeeds(0, 0, 
+        fieldOrientedDrive(new ChassisVelocities(0, 0, 
             headingControllerAiming.calculate(errorRad)));
 
         // after the aiming is done we return our error in radians
         return errorRad;
     }
     
-    // path following
-    public void followTrajectory(Trajectory<SwerveSample> trajectory, Timer timer, boolean isRedAlliance) {
-        SwerveSample finalSample= trajectory.getFinalSample(isRedAlliance).get();
-        SwerveSample sample = finalSample.t <= timer.get() ? finalSample : trajectory.sampleAt(timer.get(), isRedAlliance).get();
+    // // path following
+    // public void followTrajectory(Trajectory<SwerveSample> trajectory, Timer timer, boolean isRedAlliance) {
+    //     SwerveSample finalSample= trajectory.getFinalSample(isRedAlliance).get();
+    //     SwerveSample sample = finalSample.t <= timer.get() ? finalSample : trajectory.sampleAt(timer.get(), isRedAlliance).get();
 
-        // Get the current pose of the robot
-        Pose2d pose = odometry.getPoseMeters();
-         Logger.recordOutput("choreo target pose", new Pose2d(sample.x, sample.y, new Rotation2d(sample.heading)));
+    //     // Get the current pose of the robot
+    //     Pose2d pose = odometry.getPoseMeters();
+    //      Logger.recordOutput("choreo target pose", new Pose2d(sample.x, sample.y, new Rotation2d(sample.heading)));
 
-        // Generate the next velocities for the robot
-        ChassisSpeeds velocities = new ChassisSpeeds(
-            sample.vx + xController.calculate(pose.getX(), sample.x),
-            sample.vy + yController.calculate(pose.getY(), sample.y),
-            sample.omega + headingController.calculate(pose.getRotation().getRadians(), sample.heading)
-        );
+    //     // Generate the next velocities for the robot
+    //     ChassisSpeeds velocities = new ChassisSpeeds(
+    //         sample.vx + xController.calculate(pose.getX(), sample.x),
+    //         sample.vy + yController.calculate(pose.getY(), sample.y),
+    //         sample.omega + headingController.calculate(pose.getRotation().getRadians(), sample.heading)
+    //     );
 
-        // Apply the generated velocities
-        fieldOrientedDrive(velocities);
-    }
+    //     // Apply the generated velocities
+    //     fieldOrientedDrive(velocities);
+    // }
 
-    // checkpoint following 
-    public void followCheckpointsTrajectory(Trajectory<SwerveSample> trajectory, Timer timer, boolean isRedAlliance, double checkpointToleranceMeters, double originalFGPAStamp) {
-        Logger.recordOutput("FollowCheck path time", timer.get());
-        Logger.recordOutput("FollowCheck real time delta", Timer.getFPGATimestamp() - originalFGPAStamp);
-        SwerveSample finalSample= trajectory.getFinalSample(isRedAlliance).get();
-        SwerveSample sample = finalSample.t <= timer.get() ? finalSample : trajectory.sampleAt(timer.get(), isRedAlliance).get();
+    // // checkpoint following 
+    // public void followCheckpointsTrajectory(Trajectory<SwerveSample> trajectory, Timer timer, boolean isRedAlliance, double checkpointToleranceMeters, double originalFGPAStamp) {
+    //     Logger.recordOutput("FollowCheck path time", timer.get());
+    //     Logger.recordOutput("FollowCheck real time delta", Timer.getFPGATimestamp() - originalFGPAStamp);
+    //     SwerveSample finalSample= trajectory.getFinalSample(isRedAlliance).get();
+    //     SwerveSample sample = finalSample.t <= timer.get() ? finalSample : trajectory.sampleAt(timer.get(), isRedAlliance).get();
 
-        // Get the current pose of the robot
-        Pose2d currentPose = odometry.getPoseMeters();
-        Pose2d choreoTargetPose = new Pose2d(sample.x, sample.y, new Rotation2d(sample.heading));
-        Logger.recordOutput("choreo target pose", new Pose2d(sample.x, sample.y, new Rotation2d(sample.heading)));
+    //     // Get the current pose of the robot
+    //     Pose2d currentPose = odometry.getPoseMeters();
+    //     Pose2d choreoTargetPose = new Pose2d(sample.x, sample.y, new Rotation2d(sample.heading));
+    //     Logger.recordOutput("choreo target pose", new Pose2d(sample.x, sample.y, new Rotation2d(sample.heading)));
 
-        // initializes the target velocities chassis speeds that we input into field oriented drive
-        ChassisSpeeds velocities;
+    //     // initializes the target velocities chassis speeds that we input into field oriented drive
+    //     ChassisSpeeds velocities;
 
-        if(!timer.isRunning()) checkpointToleranceMeters *= 0.3;
+    //     if(!timer.isRunning()) checkpointToleranceMeters *= 0.3;
 
-        // checks if robot error is too much and if so just use pid to get back to last checkpoint/sample pose
-        // and also use 50% of feedforward velocity
-        if(checkpointToleranceMeters < Math.abs(choreoTargetPose.minus(currentPose).getTranslation().getNorm())) {
+    //     // checks if robot error is too much and if so just use pid to get back to last checkpoint/sample pose
+    //     // and also use 50% of feedforward velocity
+    //     if(checkpointToleranceMeters < Math.abs(choreoTargetPose.minus(currentPose).getTranslation().getNorm())) {
 
-            // stop running the timer that is used for setpoints if timer is running
-            if(timer.isRunning()) {
-                timer.stop();
-            }
+    //         // stop running the timer that is used for setpoints if timer is running
+    //         if(timer.isRunning()) {
+    //             timer.stop();
+    //         }
 
-            // use 50% of feed forward to less fight the pid if the pose is really off
-            velocities = new ChassisSpeeds(
-                sample.vx*0.0 + xController.calculate(currentPose.getX(), sample.x),
-                sample.vy*0.0 + yController.calculate(currentPose.getY(), sample.y),
-                sample.omega*0.0 + headingController.calculate(currentPose.getRotation().getRadians(), sample.heading)
-            );
-        } else {
+    //         // use 50% of feed forward to less fight the pid if the pose is really off
+    //         velocities = new ChassisSpeeds(
+    //             sample.vx*0.0 + xController.calculate(currentPose.getX(), sample.x),
+    //             sample.vy*0.0 + yController.calculate(currentPose.getY(), sample.y),
+    //             sample.omega*0.0 + headingController.calculate(currentPose.getRotation().getRadians(), sample.heading)
+    //         );
+    //     } else {
 
-            // if tiemer is not running start it up again
-            if(!timer.isRunning()) {
-                timer.start();
-            }
+    //         // if tiemer is not running start it up again
+    //         if(!timer.isRunning()) {
+    //             timer.start();
+    //         }
 
-            // Generate the next velocities for the robot
-            velocities = new ChassisSpeeds(
-                sample.vx + xController.calculate(currentPose.getX(), sample.x),
-                sample.vy + yController.calculate(currentPose.getY(), sample.y),
-                sample.omega + headingController.calculate(currentPose.getRotation().getRadians(), sample.heading)
-            );
-        }
+    //         // Generate the next velocities for the robot
+    //         velocities = new ChassisSpeeds(
+    //             sample.vx + xController.calculate(currentPose.getX(), sample.x),
+    //             sample.vy + yController.calculate(currentPose.getY(), sample.y),
+    //             sample.omega + headingController.calculate(currentPose.getRotation().getRadians(), sample.heading)
+    //         );
+    //     }
     
-        // Apply the generated velocities
-        fieldOrientedDrive(velocities);
-    }
+    //     // Apply the generated velocities
+    //     fieldOrientedDrive(velocities);
+    // }
 
-    public boolean isAtEndOfTrajectory(double toleranceMeters, double velocityToleranceMPS, double timeSec, SwerveSample finalSample) {
-        Pose2d pose = odometry.getPoseMeters();
+    // public boolean isAtEndOfTrajectory(double toleranceMeters, double velocityToleranceMPS, double timeSec, SwerveSample finalSample) {
+    //     Pose2d pose = odometry.getPoseMeters();
 
-        // if the current time is less than 50% of the time it should take to do the path assume path is not done
-        if((timeSec / finalSample.t) < 0.5) return false;
+    //     // if the current time is less than 50% of the time it should take to do the path assume path is not done
+    //     if((timeSec / finalSample.t) < 0.5) return false;
 
-        // see if the linear distance between current robot pose and final path pose is within tolerance
-        if(pose.getTranslation().getDistance(new Translation2d(finalSample.x, finalSample.y)) <= toleranceMeters) {
-            // gets the velocity delta from chassis speeds class 
-            ChassisSpeeds velocityDelta = getFieldOrientedVelocity().minus(finalSample.getChassisSpeeds());
-            double vxError = Math.abs(velocityDelta.vxMetersPerSecond);
-            double vyError = Math.abs(velocityDelta.vyMetersPerSecond);
+    //     // see if the linear distance between current robot pose and final path pose is within tolerance
+    //     if(pose.getTranslation().getDistance(new Translation2d(finalSample.x, finalSample.y)) <= toleranceMeters) {
+    //         // gets the velocity delta from chassis speeds class 
+    //         ChassisSpeeds velocityDelta = getFieldOrientedVelocity().minus(finalSample.getChassisSpeeds());
+    //         double vxError = Math.abs(velocityDelta.vxMetersPerSecond);
+    //         double vyError = Math.abs(velocityDelta.vyMetersPerSecond);
 
-            // checks if vx and vy are in tolerance
-            if((vxError <= velocityToleranceMPS) && (vyError <= velocityToleranceMPS)) {
-                return true;
-            }
+    //         // checks if vx and vy are in tolerance
+    //         if((vxError <= velocityToleranceMPS) && (vyError <= velocityToleranceMPS)) {
+    //             return true;
+    //         }
 
-        }
-        // if it got to this point then the path isn't done
-        return false;
-    }
+    //     }
+    //     // if it got to this point then the path isn't done
+    //     return false;
+    // }
 }

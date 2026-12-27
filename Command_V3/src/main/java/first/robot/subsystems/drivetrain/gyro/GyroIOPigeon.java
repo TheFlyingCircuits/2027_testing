@@ -1,19 +1,18 @@
-package frc.robot.subsystems.drivetrain.gyro;
+package first.robot.subsystems.drivetrain.gyro;
 
 import java.util.Queue;
+
+import org.wpilib.math.filter.LinearFilter;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
 
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.hardware.Pigeon2;
 
-import edu.wpi.first.math.filter.LinearFilter;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import frc.robot.Constants.GyroConstants;
-import frc.robot.Constants.UniversalConstants;
-import frc.robot.subsystems.drivetrain.Drivetrain;
-import frc.robot.subsystems.drivetrain.drivetrain_util.PhoenixOdometryThread;
+import first.robot.Constants.GyroConstants;
+import first.robot.Constants.UniversalConstants;
 
 public class GyroIOPigeon implements GyroIO {
     private Pigeon2 pigeon;
@@ -23,13 +22,11 @@ public class GyroIOPigeon implements GyroIO {
     private LinearFilter zAccelFilter;
 
     private final StatusSignal<Angle> yaw ;
-    private final Queue<Double> yawPositionQueue;
-    private final Queue<Double> yawTimestampQueue;
     private final StatusSignal<AngularVelocity> yawVelocity;
 
     public GyroIOPigeon() {
 
-        pigeon = new Pigeon2(GyroConstants.pigeonID, UniversalConstants.canivoreName);
+        pigeon = new Pigeon2(GyroConstants.pigeonID, UniversalConstants.canbus);
         configPigeon();
 
         xAccelFilter = LinearFilter.movingAverage(12);
@@ -39,11 +36,9 @@ public class GyroIOPigeon implements GyroIO {
         yaw =  pigeon.getYaw();
         yawVelocity = pigeon.getAngularVelocityZWorld();
 
-        yaw.setUpdateFrequency(Drivetrain.ODOMETRY_FREQUENCY);
+        yaw.setUpdateFrequency(250);
         yawVelocity.setUpdateFrequency(50.0);
         pigeon.optimizeBusUtilization();
-        yawTimestampQueue = PhoenixOdometryThread.getInstance().makeTimestampQueue();
-        yawPositionQueue = PhoenixOdometryThread.getInstance().registerSignal(yaw.clone());
     }
 
 
@@ -86,15 +81,6 @@ public class GyroIOPigeon implements GyroIO {
 
         inputs.robotAccelX = 9.81*(pigeon.getAccelerationZ().getValueAsDouble() - pigeon.getGravityVectorZ().getValueAsDouble());
         inputs.robotAccelX = xAccelFilter.calculate(inputs.robotAccelX);
-
-            inputs.odometryYawTimestamps =
-            yawTimestampQueue.stream().mapToDouble((Double value) -> value).toArray();
-            inputs.odometryYawPositions =
-                yawPositionQueue.stream()
-                    .map((Double value) -> Rotation2d.fromDegrees(value))
-                    .toArray(Rotation2d[]::new);
-            yawTimestampQueue.clear();
-            yawPositionQueue.clear();
     }
 
 }

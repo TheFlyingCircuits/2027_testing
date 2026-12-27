@@ -1,9 +1,9 @@
-package frc.robot.subsystems.drivetrain.gyro;
+package first.robot.subsystems.drivetrain.gyro;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModulePosition;
 
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
 
 public interface GyroIO {
 
@@ -29,9 +29,6 @@ public interface GyroIO {
 
         public Rotation2d robotPitchRotation2d = new Rotation2d(0.0);
         public Rotation2d robotRollRotation2d = new Rotation2d(0.0);
-
-        public double[] odometryYawTimestamps = new double[] {};
-        public Rotation2d[] odometryYawPositions = new Rotation2d[] {};
     }
     
     public default void updateInputs(GyroIOInputs inputs) {};
