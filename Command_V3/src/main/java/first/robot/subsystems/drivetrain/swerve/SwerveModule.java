@@ -97,9 +97,9 @@ public class SwerveModule {
     }
 
 
-    public SwerveModulePosition[] getOdometryPositions() {
-        return odometryPositions;
-    }
+    // public SwerveModulePosition[] getOdometryPositions() {
+    //     return odometryPositions;
+    // }
 
     // public double[] getOdometryTimestamps() {
     //     return inputs.odometryTimestamps;

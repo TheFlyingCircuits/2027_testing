@@ -1,10 +1,5 @@
 package first.robot.subsystems.drivetrain.drivetrain_util;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
@@ -179,6 +174,15 @@ public class Odometry {
         //     // Apply update
         //     fusedPoseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, modulePositions);
         // }
+
+              //     SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
+
+        SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
+        for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
+            modulePositions[moduleIndex] = drivetrain.swerveModules[moduleIndex].getPosition();
+        }
+
+        fusedPoseEstimator.update(rawGyroRotation, modulePositions);
 
         if(setFacingForwardThisLoop) setRobotFacingForwardLocal();
 
